@@ -15,6 +15,10 @@ class StationaryBernoulliBandit:
         self.n_arms = len(p)
         self._rng = np.random.default_rng(seed)
 
+    def current_means(self):
+        """Expected rewards for the next pull, for evaluation only."""
+        return self._probabilities.copy()
+
     def pull(self, arm: int) -> int:
         """Play one arm and return only the observed reward."""
         if not 0 <= arm < self.n_arms:
