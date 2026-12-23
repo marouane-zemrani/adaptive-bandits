@@ -30,9 +30,9 @@ class StationaryBernoulliBandit:
 
 
 class SwitchingBernoulliBandit(StationaryBernoulliBandit):
-    """Switch probabilities once, after change_after pulls across all arms."""
+    """Switch once, or alternate every change_after pulls with repeat=True."""
 
-    def __init__(self, before, after, change_after: int, seed=None):
+    def __init__(self, before, after, change_after: int, seed=None, *, repeat=False):
         super().__init__(before, seed=seed)
         if type(change_after) is not int or change_after < 1:
             raise ValueError("change_after must be a positive integer.")
@@ -44,11 +44,14 @@ class SwitchingBernoulliBandit(StationaryBernoulliBandit):
             raise ValueError("Each probability must be between 0 and 1.")
 
         self._change_after = change_after
+        self._repeat = repeat
         self._pulls = 0
 
     def pull(self, arm: int) -> int:
         reward = super().pull(arm)
         self._pulls += 1
         if self._pulls == self._change_after:
-            self._probabilities = self._after
+            self._probabilities, self._after = self._after, self._probabilities
+            if self._repeat:
+                self._pulls = 0
         return reward
