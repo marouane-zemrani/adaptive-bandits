@@ -55,3 +55,28 @@ class SwitchingBernoulliBandit(StationaryBernoulliBandit):
             if self._repeat:
                 self._pulls = 0
         return reward
+
+
+class RandomPhaseBandit(StationaryBernoulliBandit):
+    """Draw independent uniform arm probabilities at the start of each phase."""
+
+    def __init__(self, n_arms: int, phase_length: int, seed=None):
+        if type(n_arms) is not int or n_arms < 1:
+            raise ValueError("n_arms must be a positive integer.")
+        if type(phase_length) is not int or phase_length < 1:
+            raise ValueError("phase_length must be a positive integer.")
+
+        # Separate the random phase schedule from the reward draws.
+        phase_seed, reward_seed = np.random.SeedSequence(seed).spawn(2)
+        self._phase_rng = np.random.default_rng(phase_seed)
+        super().__init__(self._phase_rng.random(n_arms), seed=reward_seed)
+        self._phase_length = phase_length
+        self._pulls = 0
+
+    def pull(self, arm: int) -> int:
+        reward = super().pull(arm)
+        self._pulls += 1
+        if self._pulls == self._phase_length:
+            self._probabilities = self._phase_rng.random(self.n_arms)
+            self._pulls = 0
+        return reward
