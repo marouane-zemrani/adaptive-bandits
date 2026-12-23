@@ -23,3 +23,28 @@ class StationaryBernoulliBandit:
         probability = self._probabilities[arm]
         draw = self._rng.random()
         return int(draw < probability)
+
+
+class SwitchingBernoulliBandit(StationaryBernoulliBandit):
+    """Switch probabilities once, after change_after pulls across all arms."""
+
+    def __init__(self, before, after, change_after: int, seed=None):
+        super().__init__(before, seed=seed)
+        if type(change_after) is not int or change_after < 1:
+            raise ValueError("change_after must be a positive integer.")
+
+        self._after = np.array(after, dtype=float)
+        if self._after.shape != self._probabilities.shape:
+            raise ValueError("Both phases must have the same number of arms.")
+        if not np.all((0 <= self._after) & (self._after <= 1)):
+            raise ValueError("Each probability must be between 0 and 1.")
+
+        self._change_after = change_after
+        self._pulls = 0
+
+    def pull(self, arm: int) -> int:
+        reward = super().pull(arm)
+        self._pulls += 1
+        if self._pulls == self._change_after:
+            self._probabilities = self._after
+        return reward
