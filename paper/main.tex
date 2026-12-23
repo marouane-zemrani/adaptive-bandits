@@ -1,0 +1,155 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm,top=24mm,bottom=23mm,headheight=15pt,headsep=8mm,footskip=12mm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,fancyhdr}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{hyperref}
+\definecolor{navy}{HTML}{102F4A}
+\definecolor{teal}{HTML}{007568}
+\definecolor{muted}{HTML}{465E70}
+\definecolor{pale}{HTML}{EAF5F3}
+\definecolor{ink}{HTML}{1A2C39}
+\hypersetup{colorlinks=true,urlcolor=teal,citecolor=teal,linkcolor=teal,
+ pdftitle={Choosing memory and exploration in changing bandits},pdfauthor={Marouane Zemrani}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{navy}ADAPTIVE BANDITS}
+\fancyhead[R]{\sffamily\small\color{muted}Industrial Data Science \quad / \quad December 2026}
+\fancyfoot[L]{\sffamily\small\color{muted}Marouane Zemrani \quad / \quad EMINES, UM6P}
+\fancyfoot[R]{\sffamily\bfseries\color{teal}\thepage}
+\renewcommand{\headrulewidth}{0.45pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\topic}[1]{\par{\sffamily\bfseries\color{teal}\small #1\par}\vspace{3pt}}
+\newcommand{\heading}[1]{\par{\sffamily\bfseries\color{navy}\fontsize{21}{24}\selectfont #1\par}\vspace{2pt}}
+\newcommand{\subhead}[1]{\par\vspace{5pt}{\sffamily\bfseries\color{navy}\large #1\par}\nopagebreak}
+\newcommand{\note}[1]{\par{\sffamily\small\color{muted}#1\par}}
+\newcommand{\focus}[1]{\par\begingroup\setlength{\fboxsep}{10pt}\noindent
+  \colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\color{navy}#1}}\par\endgroup}
+\newcommand{\fig}[1]{\par\noindent\includegraphics[width=\linewidth]{../results/figures/#1.pdf}\par}
+\begin{document}
+\color{ink}
+\raggedbottom
+\pdfbookmark[0]{Research question}{question}
+\topic{01 \quad RESEARCH QUESTION}
+\heading{Choosing memory and exploration\\in changing bandits}
+{\sffamily\color{muted}Marouane Zemrani \quad / \quad EMINES, Mohammed VI Polytechnic University\par}
+
+\subhead{Can an online selector outperform a fixed setting?}
+A bandit agent learns which arm to play by observing one reward at a time. When success probabilities change, it must decide how far back to look and how often to try a less familiar arm. We test whether learning these two choices jointly improves decisions when the agent does not know how frequently the environment changes.
+
+\focus{\textbf{Main finding.} With new probabilities every 10 rounds, Bandit-over-Bandit (BOB) reduced mean regret by 68.46 relative to the best fixed pair tested. The uniform block policy achieved a similar result. At all three change rates, the paired confidence interval for BOB versus uniform selection included zero.}
+
+\subhead{Five policies on the same environments}
+Three fixed policies use sliding-window upper confidence bounds (SW-UCB). Each retains its history across blocks. Policy A uses a short window and a small exploration weight, B uses an intermediate pair and C uses a longer window with more exploration. Two other policies restart every 100 rounds. BOB learns which pair to use, while the uniform control draws one of the three pairs with equal probability.
+
+An initial 1,000-round pilot gave BOB only ten opportunities to choose a pair. Extending the horizon to 10,000 rounds gives it 100 choices. Keeping the same three candidates lets us compare the policies over a longer learning period.
+
+\subhead{Mean cumulative regret after 10,000 rounds}
+\begin{center}
+\sffamily\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Rounds between probability draws}}\\
+\cmidrule(lr){3-5}
+\textbf{Policy} & \textbf{Setting $(w,\alpha)$} & \textbf{10} & \textbf{30} & \textbf{250}\\
+\midrule
+Fixed A & $(20,0.2)$ & 1,803.96 & 1,188.08 & \textbf{780.03}\\
+Fixed B & $(30,0.5)$ & 1,692.15 & \textbf{1,175.69} & 997.23\\
+Fixed C & $(100,1.0)$ & 1,702.78 & 1,332.32 & 1,070.08\\
+\midrule
+\textbf{BOB} & EXP3 per block & 1,623.69 & 1,193.06 & 964.21\\
+Uniform & Random per block & \textbf{1,621.21} & 1,196.32 & 967.11\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{\textbf{Table 1.} Each column averages 30 matched runs per policy. Bold type marks the lowest mean in each column. Regret measures the expected reward lost relative to the best current arm. Lower values are better.}
+
+\subhead{What a fixed-setting comparison tells us}
+The strongest fixed setting changed with the environment. At 250 rounds per phase, fixed A lost 184.18 fewer expected rewards than BOB. At 10 rounds it lost 180.27 more. The ranking alone cannot explain this reversal because A and BOB differ both in how they choose parameters and in whether they reset their memory. The uniform control helps separate the effect of learning from these other differences.
+\newpage
+\pdfbookmark[0]{Method}{method}
+\topic{02 \quad METHOD}
+\heading{Two decisions at different time scales}
+
+\subhead{Each round, SW-UCB selects an arm}
+Let $w$ denote the number of recent rounds retained across all arms. After $t$ rounds, the agent uses $m=\min(t,w)$ observations. For each arm $a$, it counts the $N_a$ plays in that window and computes their mean reward $\widehat{\mu}_a$. The agent first samples uniformly among arms with $N_a=0$. When every arm appears in the window, it chooses a maximizer of
+\[
+   U_a=\widehat{\mu}_a+\alpha\sqrt{\frac{2\log m}{N_a}}.
+\]
+Ties are random. This variant of sliding-window UCB [1] separates the choice of memory $w$ from the multiplier $\alpha$. A short window discards outdated evidence quickly. It also leaves fewer samples per arm, so increasing $\alpha$ can make the exploration term dominate small differences between estimated means.
+
+\subhead{Each block, EXP3 selects a configuration}
+We adapt the Bandit-over-Bandit procedure of Cheung et al.\ [3] by letting EXP3 [2] select a pair $(w,\alpha)$. For $K=3$ configurations and $M=100$ blocks, start with equal weights $W_j=1$. At the beginning of each block, sample a configuration $J$ with probabilities
+\[
+ p_j=(1-\gamma)\frac{W_j}{\sum_{k=1}^{K} W_k}+\frac{\gamma}{K},
+ \qquad
+ \gamma=\min\left(1,\sqrt{\frac{K\log K}{(e-1)M}}\right).
+\]
+The selected configuration starts a new SW-UCB agent for $H=100$ rounds. The environment continues uninterrupted. If the agent obtains $S$ successes, EXP3 uses $g=S/H$ as its gain and updates only the selected weight,
+\[
+ \log W_J \ \leftarrow\ \log W_J+\frac{\gamma}{K}\,\frac{g}{p_J}.
+\]
+The inverse probability factor compensates for observing only the selected configuration. The uniform component gives each configuration a probability of at least $\gamma/K$, about $4.6\%$ here. We use log weights for numerical stability.
+
+\focus{\textbf{One update.} Suppose the first block yields 60 successes. All pairs initially have probability $1/3$. The chosen pair receives a gain of $0.60$ and an estimated gain of $0.60/(1/3)=1.80$. Its log weight rises by $0.60\gamma$. The other two weights stay unchanged.}
+
+\subhead{What the evaluator measures}
+Let $\mu_{a,t}$ be the true success probability of arm $a$ before round $t$ and let $A_t$ denote the selected arm. Cumulative dynamic pseudo-regret is
+\[
+ R_T=\sum_{t=1}^{T}\left(\max_a \mu_{a,t}-\mu_{A_t,t}\right).
+\]
+Only the evaluator reads these probabilities. If the best arm has mean $0.8$ and the chosen arm has mean $0.5$, the decision adds $0.3$ to regret whether its observed reward is zero or one.
+\newpage
+\pdfbookmark[0]{Experiment}{experiment}
+\topic{03 \quad EXPERIMENT}
+\heading{How regret accumulates over 10,000 rounds}
+
+\subhead{Three rates of change}
+At the start of each phase, the simulator draws three independent probabilities uniformly from $[0,1]$. It keeps them constant for $L$ rounds, then draws again. This happens even if the same arm remains best. Neither the phase length nor the probability vector is available to either learner.
+
+Each run lasts $10{,}000$ rounds. For $L=10$, the environment visits ten phases per block. For $L=30$, a phase can cross a block boundary. For $L=250$, a phase spans several blocks and a restart may discard observations that are still informative. The last phase can be shorter than $L$.
+
+\subhead{Paired simulations}
+We used 30 fresh environment seeds (200--229) for each phase length. All five policies for a given seed face identical probability schedules and common uniform reward draws. They can receive different rewards by pulling different arms. Each policy uses a separate random generator initialized with the environment seed plus 1,000.
+
+\fig{regret}
+\note{\textbf{Figure 1.} Mean cumulative dynamic pseudo-regret at 100-round intervals. Shading shows pointwise 95\% confidence intervals across the 30 runs. The panels share the same vertical scale. A steeper slope means more expected reward lost per round.}
+
+\subhead{Reading the curves}
+The two block policies track each other closely. At $L=10$ they separate from the fixed policies as the run progresses. At $L=250$, the green curve for A rises more slowly than the others. A uses the shortest window and the lowest exploration weight. Because both parameters vary together, these curves cannot identify which one explains its advantage.
+
+\subhead{Uncertainty across runs}
+For any quantity $x$ recorded once per seed, we report the sample mean and the approximate 95\% interval $\bar x\pm t_{0.975,29}\,s_x/\sqrt{30}$. For comparisons, $x$ is the difference in regret within each seed [4]. The 100 block observations from one run are dependent, so each run contributes only one value per time point.
+\newpage
+\pdfbookmark[0]{Interpretation and references}{interpretation}
+\topic{04 \quad INTERPRETATION}
+\heading{What did the selector learn?}
+
+\fig{paired}
+\note{\textbf{Figure 2.} Points show the average paired difference in final regret. The horizontal bars are individual 95\% confidence intervals. Points left of zero favor BOB. The intervals are exploratory and do not adjust for multiple comparisons.}
+
+\subhead{Learning versus random selection}
+With the same restart rule, the mean difference between BOB and uniform selection was $+2.48$ for 10-round phases (95\% interval $[-3.92,8.88]$), $-3.26$ for 30-round phases ($[-8.16,1.64]$) and $-2.90$ for 250-round phases ($[-9.38,3.58]$). None of the three comparisons establishes an advantage for EXP3. These intervals still allow modest improvements or losses.
+
+\subhead{Scope and limitations}
+The selector observes 100 block rewards and chooses from three pairs identified in earlier experiments. We tested one block length and a fixed rate of change within each run. The original BOB guarantee [3] does not automatically apply to joint tuning. To isolate the effect of restarting, a follow-up could reset each fixed policy every 100 rounds while keeping its pair unchanged.
+
+\subhead{Reproducing the experiment}
+From the repository root, run \texttt{python -m src.benchmark} and then \texttt{python -m src.analysis}. The first command records each block's configuration, successes and cumulative regret. The second validates the records and generates the figures and \texttt{results/summary.csv}.
+\subhead{References}
+{\small\setlength{\parskip}{4pt}
+[1] A. Garivier and E. Moulines (2008).
+\href{https://arxiv.org/abs/0805.3415}{On Upper-Confidence Bound Policies for Non-Stationary Bandit Problems}. arXiv:0805.3415, Algorithm 3.
+
+[2] P. Auer, N. Cesa-Bianchi, Y. Freund and R. E. Schapire (2002).
+\href{https://doi.org/10.1137/S0097539701398375}{The Nonstochastic Multiarmed Bandit Problem}. SIAM Journal on Computing 32(1), 48--77.
+
+[3] W. C. Cheung, D. Simchi-Levi and R. Zhu (2019).
+\href{https://proceedings.mlr.press/v89/cheung19b.html}{Learning to Optimize under Non-Stationarity}. AISTATS, PMLR 89, 1079--1087, Section 6.3.
+
+[4] NIST/SEMATECH. \href{https://www.itl.nist.gov/div898/handbook/prc/section3/prc311.htm}{Analysis of paired observations}. e-Handbook of Statistical Methods, Section 7.3.1.1. Accessed 23 December 2026.\par}
+\end{document}
