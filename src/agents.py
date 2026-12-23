@@ -6,13 +6,16 @@ import numpy as np
 class SlidingWindowUCB:
     """UCB using the last window_size rounds across all arms."""
 
-    def __init__(self, n_arms: int, window_size: int, seed=None):
+    def __init__(self, n_arms: int, window_size: int, seed=None, *, alpha=1.0):
         if type(n_arms) is not int or n_arms < 1:
             raise ValueError("n_arms must be a positive integer.")
         if type(window_size) is not int or window_size < 1:
             raise ValueError("window_size must be a positive integer.")
+        if not np.isfinite(alpha) or alpha < 0:
+            raise ValueError("alpha must be finite and non-negative.")
 
         self.n_arms = n_arms
+        self.alpha = alpha
         self._history = deque(maxlen=window_size)
         self._rng = np.random.default_rng(seed)
 
@@ -30,7 +33,7 @@ class SlidingWindowUCB:
 
         means = totals / counts
         bonus = np.sqrt(2 * np.log(len(self._history)) / counts)
-        scores = means + bonus
+        scores = means + self.alpha * bonus
         best = np.flatnonzero(scores == scores.max())
         return int(self._rng.choice(best))
 
